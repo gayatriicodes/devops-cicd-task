@@ -1,15 +1,44 @@
-from http.server import HTTPServer, BaseHTTPRequestHandler
 
-class MyHandler(BaseHTTPRequestHandler):
-	def do_GET(self):
-		self.send_response(200)
-		self.send_header("Content-type", "text/html")
-		self.end_headers()
-		self.wfile.write(b"<h1>Hello! My First Dockerized Application</h1>")
+import os
+from flask import Flask, jsonify
+import pymysql
 
-server = HTTPServer(("0.0.0.0", 8000), MyHandler)
-print("Server running on port 8000")
-server.serve_forever()
+app = Flask(__name__)
 
+def get_db_connection():
+    return pymysql.connect(
+        host=os.environ["DB_HOST"],
+        port=int(os.getenv("DB_PORT", "3306")),
+        user=os.environ["DB_USER"],
+        password=os.environ["DB_PASSWORD"],
+        database=os.environ["DB_NAME"],
+        connect_timeout=5
+    )
 
+@app.route("/")
+def home():
+    return "ACC Task 20 - Database Application Running!"
 
+@app.route("/health")
+def health():
+    return jsonify(status="healthy")
+
+@app.route("/db-check")
+def db_check():
+    try:
+        connection = get_db_connection()
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT DATABASE()")
+            result = cursor.fetchone()
+        connection.close()
+
+        return jsonify(
+            status="connected",
+            database=result[0]
+        )
+    except Exception:
+        app.logger.exception("Database connection failed")
+        return jsonify(status="database connection failed"), 500
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=8000)
